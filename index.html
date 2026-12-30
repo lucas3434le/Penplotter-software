@@ -1,0 +1,2365 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CoreXY Plotter — HMI</title>
+  <style>
+    :root {
+      --bg-app: #111214;
+      --bg-topbar: #090a0b;
+      --bg-card: #181a1d;
+      --bg-inset: #101113;
+      --bg-track: #08090a;
+      --bg-btn: #23262b;
+      --bg-btn-hover: #2f333a;
+      --border: #282b31;
+      --border-light: #3b4048;
+      --accent: #f2f4f7;
+      --accent-hover: #ffffff;
+      --accent-dim: rgba(255, 255, 255, 0.10);
+      --pill-active-bg: #f2f4f7;
+      --pill-active-text: #0b0c0e;
+      --danger-bg: #5c1926;
+      --danger-border: #8f293c;
+      --danger-text: #ffd6de;
+      --warn-text: #c8cdd5;
+      --text-main: #f0f2f5;
+      --text-muted: #828891;
+      --spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+    }
+
+    button,
+    input[type="range"] {
+      touch-action: manipulation;
+    }
+
+    /* ==================== TOPBAR ==================== */
+    .topbar {
+      background: var(--bg-topbar);
+      border-bottom: 1px solid var(--border);
+      min-height: 56px;
+      padding: 0 max(1.25rem, env(safe-area-inset-right)) 0 max(1.25rem, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .conn-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      min-width: 0;
+    }
+
+    .conn-indicator span:last-child {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 150px;
+    }
+
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      flex-shrink: 0;
+      background: #484d56;
+      transition: background 0.2s, transform 0.3s var(--spring-bounce);
+    }
+
+    .conn-dot.online {
+      background: #ffffff;
+      transform: scale(1.2);
+    }
+
+    /* ==================== SNAPPY & BUBBLY SEGMENTED CONTROLS ==================== */
+    .seg-control {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-track);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+      user-select: none;
+    }
+
+    .seg-control.seg-full {
+      display: flex;
+      width: 100%;
+    }
+
+    .seg-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      height: calc(100% - 6px);
+      background: var(--pill-active-bg);
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      transition:
+        transform 0.36s var(--spring-bounce),
+        width 0.36s var(--spring-bounce);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .seg-btn {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-radius: 999px;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 0.44rem 0.85rem;
+      min-height: 34px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+      transition:
+        color 0.2s ease,
+        background-color 0.16s ease,
+        transform 0.22s var(--spring-bounce);
+    }
+
+    .seg-control.seg-compact .seg-btn {
+      padding: 0.38rem 0.5rem;
+      font-size: 0.78rem;
+    }
+
+    .seg-control.seg-icons .seg-btn {
+      padding: 0.48rem 0.5rem;
+    }
+
+    .seg-btn svg {
+      display: block;
+      flex-shrink: 0;
+      transition: transform 0.28s var(--spring-bounce);
+    }
+
+    .seg-btn.active svg {
+      transform: scale(1.06);
+    }
+
+    .seg-btn:hover:not(.active) {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .seg-btn:active {
+      transform: scale(0.93);
+    }
+
+    .seg-btn.active {
+      color: var(--pill-active-text);
+      font-weight: 600;
+    }
+
+    /* ==================== BUBBLY TOGGLE SWITCH (LINE ORDER) ==================== */
+    .bubbly-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.48rem;
+      background: var(--bg-track);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px 4px 5px;
+      min-height: 30px;
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition:
+        border-color 0.2s ease,
+        color 0.2s ease,
+        background-color 0.2s ease,
+        transform 0.25s var(--spring-bounce);
+    }
+
+    .bubbly-switch:hover {
+      color: var(--text-main);
+      border-color: var(--border-light);
+    }
+
+    .bubbly-switch:active {
+      transform: scale(0.93);
+    }
+
+    .switch-track {
+      position: relative;
+      width: 30px;
+      height: 18px;
+      background: #26292f;
+      border-radius: 999px;
+      transition: background-color 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .switch-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #8e949e;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+      transition:
+        transform 0.36s var(--spring-bounce),
+        background-color 0.2s ease,
+        width 0.2s ease;
+    }
+
+    .bubbly-switch:active .switch-knob {
+      width: 17px;
+    }
+
+    .bubbly-switch.active {
+      border-color: #ffffff;
+      color: var(--text-main);
+    }
+
+    .bubbly-switch.active .switch-track {
+      background: #ffffff;
+    }
+
+    .bubbly-switch.active .switch-knob {
+      background: #0b0c0e;
+      transform: translateX(12px);
+    }
+
+    .bubbly-switch.active:active .switch-knob {
+      transform: translateX(9px);
+    }
+
+    /* ==================== STANDARD BUTTONS ==================== */
+    .btn {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 0.55rem 0.85rem;
+      min-height: 38px;
+      background: var(--bg-btn);
+      color: var(--text-main);
+      cursor: pointer;
+      transition:
+        background 0.14s ease,
+        border-color 0.14s ease,
+        transform 0.24s var(--spring-bounce);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-btn-hover);
+      border-color: #525864;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b0c0e;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-connect {
+      padding: 0.42rem 0.9rem;
+      min-height: 34px;
+      font-size: 0.82rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-connect.connected {
+      border-color: #ffffff;
+      color: #ffffff;
+      background: var(--accent-dim);
+    }
+
+    .btn-home {
+      width: 100%;
+      margin-top: 0.75rem;
+      border-color: var(--border-light);
+      background: #1f2227;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+    }
+
+    /* ==================== MONOCHROME ROUNDED SLIDERS ==================== */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: #262930;
+      border: 1px solid #343841;
+      border-radius: 999px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f2f4f7;
+      border: 2px solid #0b0c0e;
+      margin-top: -7px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      transition: transform 0.22s var(--spring-bounce), background-color 0.15s;
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb {
+      background: #ffffff;
+      transform: scale(1.12);
+    }
+
+    input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.22);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      background: #262930;
+      border: 1px solid #343841;
+      border-radius: 999px;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f2f4f7;
+      border: 2px solid #0b0c0e;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      transition: transform 0.22s var(--spring-bounce), background-color 0.15s;
+    }
+
+    /* ==================== MAIN WORKSPACE (SHARP CORNERS) ==================== */
+    .workspace {
+      max-width: 1180px;
+      margin: 1.25rem auto;
+      padding: 0 max(1.25rem, env(safe-area-inset-right)) 0 max(1.25rem, env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+      letter-spacing: 0.01em;
+    }
+
+    .panel-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ==================== SLICER GRID ==================== */
+    .slicer-grid {
+      display: grid;
+      grid-template-columns: 1fr 270px;
+      gap: 1.15rem;
+      align-items: start;
+    }
+
+    .control-group {
+      margin-bottom: 0.95rem;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .control-val {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.45rem;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: var(--bg-btn);
+      border: 1px solid var(--border-light);
+      border-radius: 999px;
+      color: var(--text-main);
+      padding: 0.35rem 0.8rem;
+      margin-right: 0.65rem;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 0.45rem;
+    }
+
+    .btn-row>button {
+      flex: 1;
+    }
+
+    /* ==================== CANVAS & PREVIEW (SHARP CORNERS) ==================== */
+    .canvas-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.65rem 0.75rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .preview-toolbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.55rem;
+    }
+
+    .preview-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .order-legend {
+      display: none;
+      width: 100%;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 0.55rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .order-legend.visible {
+      display: flex;
+    }
+
+    .order-gradient {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgb(225, 35, 35) 0%, rgb(128, 65, 140) 50%, rgb(30, 95, 245) 100%);
+    }
+
+    canvas {
+      display: block;
+      border-radius: 0;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.8rem;
+      margin-top: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .ram-ok {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .ram-warn {
+      color: #b5bcc6;
+      font-weight: 600;
+    }
+
+    .ram-high {
+      color: #ff6b81;
+      font-weight: 600;
+    }
+
+    /* ==================== CONTROL TAB ==================== */
+    .control-grid {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 1.15rem;
+      align-items: start;
+    }
+
+    .coords-readout {
+      margin-top: 0.6rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .coords-readout strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      max-width: 228px;
+      margin: 0.25rem auto 0;
+    }
+
+    .dpad button {
+      padding: 0.8rem 0;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dpad .up {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .dpad .left {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .dpad .right {
+      grid-column: 3;
+      grid-row: 2;
+    }
+
+    .dpad .down {
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+
+    .sensor-tile {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.65rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .sensor-tile.triggered {
+      border-color: #ffffff;
+      background: var(--accent-dim);
+    }
+
+    .sensor-name {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .sensor-val {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .sensor-tile.triggered .sensor-val {
+      color: #ffffff;
+    }
+
+    /* ==================== RIGHT SIDEBAR: QUEUE, UPLOAD BAR & MESSAGES ==================== */
+    .script-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.65rem 0.75rem;
+      min-height: 76px;
+      max-height: 150px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      word-break: break-word;
+      margin-bottom: 0.75rem;
+    }
+
+    .script-box.has-items {
+      color: var(--text-main);
+    }
+
+    /* Upload Progress Bar */
+    .upload-progress {
+      display: none;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.65rem 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .upload-progress.visible {
+      display: block;
+    }
+
+    .upload-progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .upload-progress-label {
+      color: var(--text-main);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .upload-progress-stat {
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .upload-progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-track);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .upload-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+      transition: width 0.14s ease-out, background-color 0.2s ease;
+    }
+
+    .upload-progress.active .upload-progress-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg,
+          transparent 0%,
+          rgba(11, 12, 14, 0.22) 50%,
+          transparent 100%);
+      animation: progressShimmer 1.1s linear infinite;
+    }
+
+    .upload-progress.error .upload-progress-fill {
+      background: #a8324a;
+    }
+
+    @keyframes progressShimmer {
+      0% {
+        transform: translateX(-100%);
+      }
+
+      100% {
+        transform: translateX(100%);
+      }
+    }
+
+    .warn-inline {
+      color: var(--warn-text);
+      font-size: 0.78rem;
+      min-height: 1.1rem;
+      margin-top: 0.45rem;
+    }
+
+    .msg-item {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 0.65rem 0.75rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .error-banner {
+      display: none;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-radius: 0;
+      padding: 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .error-header {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 600;
+      font-size: 0.82rem;
+      color: #ffffff;
+      margin-bottom: 0.3rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .error-msg {
+      color: var(--danger-text);
+      font-size: 0.8rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .error-home-btn {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      font-size: 0.8rem;
+    }
+
+    .error-home-btn:hover:not(:disabled) {
+      background: rgba(0, 0, 0, 0.55);
+    }
+
+    /* ==================== RESPONSIVE / MOBILE OPTIMIZATIONS ==================== */
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        margin: 0.85rem auto;
+        padding: 0 0.85rem;
+        gap: 0;
+      }
+    }
+
+    @media (max-width: 720px) {
+
+      .slicer-grid,
+      .control-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      #slicerCanvas,
+      #minimap {
+        width: 240px;
+        height: 380px;
+      }
+
+      .btn {
+        min-height: 44px;
+        padding: 0.65rem 0.9rem;
+        font-size: 0.88rem;
+      }
+
+      .seg-btn {
+        min-height: 38px;
+      }
+
+      .seg-control.seg-icons .seg-btn {
+        min-height: 42px;
+      }
+
+      .bubbly-switch {
+        min-height: 34px;
+        padding: 4px 12px 4px 5px;
+      }
+
+      input[type="range"] {
+        height: 36px;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+        margin-top: -9px;
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+      }
+
+      .dpad {
+        max-width: 255px;
+        gap: 0.55rem;
+      }
+
+      .dpad button {
+        min-height: 52px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .topbar {
+        padding: 0 0.65rem;
+        height: 52px;
+        gap: 0.45rem;
+      }
+
+      #navSegControl .seg-btn {
+        padding: 0.36rem 0.62rem;
+        font-size: 0.78rem;
+        min-height: 32px;
+        gap: 0.32rem;
+      }
+
+      #navSegControl .seg-btn svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      .topbar-right {
+        gap: 0.45rem;
+      }
+
+      .conn-indicator span:last-child {
+        max-width: 74px;
+        font-size: 0.74rem;
+      }
+
+      .btn-connect {
+        padding: 0.36rem 0.68rem;
+        min-height: 32px;
+        font-size: 0.76rem;
+      }
+
+      .workspace {
+        margin: 0.6rem auto;
+        padding: 0 0.6rem;
+      }
+
+      .panel {
+        padding: 0.85rem 0.85rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .btn-grid-2 button {
+        font-size: 0.8rem;
+        padding: 0.6rem 0.45rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ==================== TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="seg-control" id="navSegControl" role="tablist" aria-label="Main navigation">
+        <span class="seg-thumb"></span>
+        <button type="button" class="seg-btn active" id="tabBtn-slicer" onclick="switchTab('slicer')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <path d="M3 15l5-5 4 4 3-3 6 6"></path>
+          </svg>
+          Drawing
+        </button>
+        <button type="button" class="seg-btn" id="tabBtn-control" onclick="switchTab('control')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+          </svg>
+          Control
+        </button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="conn-indicator">
+        <span class="conn-dot" id="connDot"></span>
+        <span id="statusText">Disconnected</span>
+      </div>
+      <button class="btn btn-connect" id="connectBtn" onclick="toggleConnection()">Connect BLE</button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="workspace">
+
+    <!-- LEFT COLUMN: TAB CONTENT -->
+    <div>
+      <!-- ==================== TAB 1: DRAWING ==================== -->
+      <section class="tab-content active" id="tab-slicer">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Image Slicer</h2>
+          </div>
+
+          <div class="slicer-grid">
+            <!-- Settings -->
+            <div>
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Source Image</span>
+                </div>
+                <input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(event)" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Drawing Style</span>
+                  <span class="control-val" id="styleLabel">45° Hatching</span>
+                </div>
+                <div class="seg-control seg-full seg-icons" id="styleSegControl" role="radiogroup"
+                  aria-label="Drawing Style">
+                  <span class="seg-thumb"></span>
+
+                  <!-- 1. 45° Hatching -->
+                  <button type="button" class="seg-btn active" id="style-diag45" onclick="setStyle('diag45')"
+                    title="45° Hatching" aria-label="45° Hatching">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round">
+                      <path d="M5 10L10 5" />
+                      <path d="M5 16L16 5" />
+                      <path d="M8 19L19 8" />
+                      <path d="M14 19L19 14" />
+                    </svg>
+                  </button>
+
+                  <!-- 2. Crosshatch H/V -->
+                  <button type="button" class="seg-btn" id="style-crosshv" onclick="setStyle('crosshv')"
+                    title="Crosshatch H/V" aria-label="Crosshatch H/V">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                      stroke-linecap="round">
+                      <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+                      <path d="M6.5 4v16M12 4v16M17.5 4v16" />
+                    </svg>
+                  </button>
+
+                  <!-- 3. Concentric Rings -->
+                  <button type="button" class="seg-btn" id="style-circular" onclick="setStyle('circular')"
+                    title="Concentric" aria-label="Concentric">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="8.5" />
+                      <circle cx="12" cy="12" r="5" />
+                      <circle cx="12" cy="12" r="1.7" />
+                    </svg>
+                  </button>
+
+                  <!-- 4. Centerline Contours -->
+                  <button type="button" class="seg-btn" id="style-contour" onclick="setStyle('contour')"
+                    title="Contours" aria-label="Contours">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path
+                        d="M6 18C4.5 15 4.5 10 7.5 7C10.5 4 15.5 4.5 18 7.5C20.5 10.5 19.5 15.5 16.5 17.5C13.5 19.5 8 20.5 6 18Z" />
+                      <path
+                        d="M9.5 14.5C8.8 13 9 10.8 10.5 9.5C12 8.2 14.2 8.5 15.2 10C16.2 11.5 15.5 13.8 14 14.8C12.5 15.8 10.2 15.8 9.5 14.5Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Scale</span>
+                  <span class="control-val" id="imgScaleLabel">90%</span>
+                </div>
+                <input type="range" id="imgScale" min="15" max="100" step="5" value="90" oninput="updateSlicer()" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Rotation</span>
+                  <span class="control-val" id="imgRotLabel">0°</span>
+                </div>
+                <div class="seg-control seg-full seg-compact" id="rotSegControl">
+                  <span class="seg-thumb"></span>
+                  <button type="button" class="seg-btn active" id="rot0" onclick="setRotation(0)">0°</button>
+                  <button type="button" class="seg-btn" id="rot90" onclick="setRotation(90)">90°</button>
+                  <button type="button" class="seg-btn" id="rot180" onclick="setRotation(180)">180°</button>
+                  <button type="button" class="seg-btn" id="rot270" onclick="setRotation(270)">270°</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span id="spacingTitle">Line Spacing</span>
+                  <span class="control-val" id="spacingLabel">2.5 mm</span>
+                </div>
+                <input type="range" id="lineSpacing" min="1.0" max="6.0" step="0.2" value="2.5"
+                  oninput="updateSlicer()" />
+              </div>
+
+              <div class="control-group" style="margin-bottom: 0;">
+                <div class="control-label">
+                  <span id="threshTitle">Contrast Threshold</span>
+                  <span class="control-val" id="threshLabel">165</span>
+                </div>
+                <input type="range" id="darkThresh" min="40" max="235" step="5" value="165" oninput="updateSlicer()" />
+              </div>
+            </div>
+
+            <!-- Preview & Action -->
+            <div>
+              <div class="canvas-box">
+                <div class="preview-toolbar">
+                  <span class="preview-label">Preview</span>
+                  <button type="button" class="bubbly-switch" id="lineOrderBtn" onclick="toggleLineOrder()"
+                    title="Show path drawing order from red (first) to blue (last)">
+                    <span class="switch-track"><span class="switch-knob"></span></span>
+                    <span>Line Order</span>
+                  </button>
+                </div>
+
+                <canvas id="slicerCanvas" width="228" height="361"></canvas>
+
+                <div class="order-legend" id="orderLegend">
+                  <span>First</span>
+                  <div class="order-gradient"></div>
+                  <span>Last</span>
+                </div>
+              </div>
+
+              <div class="metrics-row">
+                <span id="sliceStats">No image loaded</span>
+                <span id="ramStatus" class="ram-ok">RAM: --</span>
+              </div>
+
+              <button class="btn btn-primary" style="width: 100%;" id="queueSliceBtn" disabled
+                onclick="addSliceToQueue()">
+                Add to Queue
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: CONTROL ==================== -->
+      <section class="tab-content" id="tab-control">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Manual Control &amp; Position</h2>
+          </div>
+
+          <div class="control-grid">
+            <!-- Minimap -->
+            <div>
+              <div class="canvas-box">
+                <canvas id="minimap" width="228" height="361"></canvas>
+                <div class="coords-readout" id="coordsText">Position: <strong>(0, 0) cm</strong> — Not homed</div>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div>
+              <div class="control-group">
+                <div class="control-label"><span>CoreXY Jog (1 cm)</span></div>
+                <div class="dpad">
+                  <button class="btn up" onclick="addCmd('UP')" title="Move Up 1 cm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <path d="M12 19V5M5 12l7-7 7 7" />
+                    </svg>
+                  </button>
+                  <button class="btn left" onclick="addCmd('LEFT')" title="Move Left 1 cm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                  <button class="btn right" onclick="addCmd('RIGHT')" title="Move Right 1 cm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                  <button class="btn down" onclick="addCmd('DOWN')" title="Move Down 1 cm">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <path d="M12 5v14M19 12l-7 7-7-7" />
+                    </svg>
+                  </button>
+                </div>
+                <button class="btn btn-home" onclick="addCmd('HOME')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  </svg>
+                  Auto Home (Hall 1 → Hall 2 → 1,1)
+                </button>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label"><span>Work Area Corners</span></div>
+                <div class="btn-grid-2">
+                  <button class="btn" onclick="addCmd('GOTO:1,18')">Top Left (1, 18)</button>
+                  <button class="btn" onclick="addCmd('GOTO:11,18')">Top Right (11, 18)</button>
+                  <button class="btn" onclick="addCmd('GOTO:1,1')">Bottom Left (1, 1)</button>
+                  <button class="btn" onclick="addCmd('GOTO:11,1')">Bottom Right (11, 1)</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label"><span>Pen Servo (D21)</span></div>
+                <div class="btn-row">
+                  <button class="btn" onclick="addCmd('S70')">Pen Up (70°)</button>
+                  <button class="btn" onclick="addCmd('S20')">Pen Down (20°)</button>
+                </div>
+              </div>
+
+              <div class="control-group" style="margin-bottom: 0;">
+                <div class="control-label"><span>Hall Sensors</span></div>
+                <div class="sensor-grid">
+                  <div class="sensor-tile" id="hall1Tile">
+                    <span class="sensor-name">Hall 1 (Y)</span>
+                    <span class="sensor-val" id="hall1">--</span>
+                  </div>
+                  <div class="sensor-tile" id="hall2Tile">
+                    <span class="sensor-name">Hall 2 (X)</span>
+                    <span class="sensor-val" id="hall2">--</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT SIDEBAR: QUEUE & MESSAGES -->
+    <aside>
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Command Queue</h2>
+          <span class="panel-meta" id="queueCountMeta">0 / 4000</span>
+        </div>
+
+        <div class="script-box" id="scriptPreview">No commands in queue.</div>
+
+        <!-- Upload Progress Bar -->
+        <div class="upload-progress" id="uploadProgressWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+          aria-valuenow="0">
+          <div class="upload-progress-header">
+            <span class="upload-progress-label" id="uploadProgressLabel">Uploading to ESP32...</span>
+            <span class="upload-progress-stat" id="uploadProgressStat">0 / 0 · 0%</span>
+          </div>
+          <div class="upload-progress-track">
+            <div class="upload-progress-fill" id="uploadProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="sendBtn" disabled onclick="sendScript()">Send &amp; Run</button>
+          <button class="btn" id="clearBtn" style="flex: 0.45;" onclick="clearScript()">Clear</button>
+        </div>
+        <div class="warn-inline" id="warnText"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Messages</h2>
+          <span class="panel-meta">ESP32 Status</span>
+        </div>
+
+        <div class="error-banner" id="errorBanner">
+          <div class="error-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            Plotter Error
+          </div>
+          <div class="error-msg" id="errorBannerMsg"></div>
+          <button class="btn error-home-btn" id="errorHomeBtn" onclick="triggerEmergencyHome()">Re-Home (Auto
+            Home)</button>
+        </div>
+
+        <div class="msg-item" id="systemMsg">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+          <span>System ready. Connect via BLE to begin.</span>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+    const CMD_CHAR_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+    const SENSOR_CHAR_UUID = "1c95d5e3-d8f7-413a-bf3d-7a2e5d7be87e";
+
+    const MAX_ESP32_CMDS = 4000;
+
+    // Field settings (in cm)
+    const FIELD_W = 12, FIELD_H = 19;
+    const MIN_X = 1, MAX_X = 11, MIN_Y = 1, MAX_Y = 18;
+    const DRAW_W = MAX_X - MIN_X; // 10 cm
+    const DRAW_H = MAX_Y - MIN_Y; // 17 cm
+
+    let bleDevice = null;
+    let cmdChar = null;
+    let scriptQueue = [];
+    let isUploading = false;
+    let uploadHideTimer = null;
+
+    let execPos = { x: 0, y: 0, homed: false };
+    let planPos = { x: 0, y: 0, homed: false };
+
+    // Slicer state
+    let loadedImage = null;
+    let imgRotation = 0;
+    let sliceStyle = "diag45";
+    let showLineOrder = false;
+    let slicedCommands = [];
+    let slicedPolylines = [];
+
+    const STYLE_NAMES = {
+      diag45: "45° Hatching",
+      crosshv: "Crosshatch H/V",
+      circular: "Concentric",
+      contour: "Contours"
+    };
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+
+    // ==================== UPLOAD PROGRESS BAR ====================
+    function setUploadProgress(current, total, labelText, state = "active") {
+      if (uploadHideTimer) {
+        clearTimeout(uploadHideTimer);
+        uploadHideTimer = null;
+      }
+
+      const wrap = document.getElementById("uploadProgressWrap");
+      const label = document.getElementById("uploadProgressLabel");
+      const stat = document.getElementById("uploadProgressStat");
+      const fill = document.getElementById("uploadProgressFill");
+
+      const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+
+      wrap.classList.add("visible");
+      wrap.classList.toggle("active", state === "active");
+      wrap.classList.toggle("error", state === "error");
+      wrap.setAttribute("aria-valuenow", pct);
+
+      label.textContent = labelText;
+      stat.textContent = `${current} / ${total} · ${pct}%`;
+      fill.style.width = pct + "%";
+    }
+
+    function hideUploadProgress(delayMs = 0) {
+      if (uploadHideTimer) {
+        clearTimeout(uploadHideTimer);
+        uploadHideTimer = null;
+      }
+      const wrap = document.getElementById("uploadProgressWrap");
+      if (delayMs <= 0) {
+        wrap.classList.remove("visible", "active", "error");
+        document.getElementById("uploadProgressFill").style.width = "0%";
+      } else {
+        uploadHideTimer = setTimeout(() => {
+          wrap.classList.remove("visible", "active", "error");
+          document.getElementById("uploadProgressFill").style.width = "0%";
+          uploadHideTimer = null;
+        }, delayMs);
+      }
+    }
+
+    // ==================== SLIDING PILL POSITIONING ====================
+    function positionSegThumb(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const thumb = container.querySelector(".seg-thumb");
+      const activeBtn = container.querySelector(".seg-btn.active");
+      if (!thumb || !activeBtn || activeBtn.offsetWidth === 0) return;
+
+      thumb.style.width = activeBtn.offsetWidth + "px";
+      thumb.style.transform = `translateX(${activeBtn.offsetLeft - 3}px)`;
+    }
+
+    function updateAllSegThumbs() {
+      positionSegThumb("navSegControl");
+      positionSegThumb("styleSegControl");
+      positionSegThumb("rotSegControl");
+    }
+
+    window.addEventListener("resize", updateAllSegThumbs);
+    window.addEventListener("orientationchange", () => {
+      setTimeout(updateAllSegThumbs, 120);
+    });
+
+    function setSystemMessage(text) {
+      document.getElementById("systemMsg").querySelector("span").textContent = text;
+    }
+
+    // ==================== ERROR HANDLING & EMERGENCY HOME ====================
+    function showPlotterError(msg) {
+      const banner = document.getElementById("errorBanner");
+      document.getElementById("errorBannerMsg").textContent = msg;
+      banner.style.display = "block";
+      setSystemMessage("Execution aborted due to an error.");
+
+      const lower = msg.toLowerCase();
+      if (lower.includes("homed") || lower.includes("gehomed") || lower.includes("homing")) {
+        execPos.homed = false;
+        planPos.homed = false;
+      }
+      drawMinimap();
+
+      if (window.innerWidth <= 900) {
+        banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function hidePlotterError() {
+      document.getElementById("errorBanner").style.display = "none";
+      document.getElementById("errorBannerMsg").textContent = "";
+    }
+
+    async function triggerEmergencyHome() {
+      if (isUploading) return;
+      hidePlotterError();
+      scriptQueue = [];
+
+      if (cmdChar && bleDevice && bleDevice.gatt.connected) {
+        const homeBtn = document.getElementById("errorHomeBtn");
+        homeBtn.disabled = true;
+        setSystemMessage("Running Auto Home...");
+        try {
+          await cmdChar.writeValue(encoder.encode("CLEAR"));
+          await cmdChar.writeValue(encoder.encode("ADD:HOME"));
+          await cmdChar.writeValue(encoder.encode("RUN"));
+          execPos = { x: 1, y: 1, homed: true };
+          planPos = { ...execPos };
+          setSystemMessage("Auto Home started. Moving to (1, 1).");
+        } catch (err) {
+          setSystemMessage("Auto Home error: " + err.message);
+        }
+        homeBtn.disabled = false;
+      } else {
+        planPos = { ...execPos };
+        addCmd("HOME");
+        showWarn("Not connected: 'HOME' added to queue.");
+      }
+
+      updateScriptUI();
+    }
+
+    // ==================== NAVIGATION TABS ====================
+    function switchTab(tabName) {
+      ["slicer", "control"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("active", t === tabName);
+        document.getElementById("tabBtn-" + t).classList.toggle("active", t === tabName);
+      });
+      positionSegThumb("navSegControl");
+      if (tabName === "control") drawMinimap();
+      if (tabName === "slicer") {
+        updateAllSegThumbs();
+        drawSlicerPreview();
+      }
+    }
+
+    // ==================== SLICER HELPERS ====================
+    function toggleLineOrder() {
+      showLineOrder = !showLineOrder;
+      document.getElementById("lineOrderBtn").classList.toggle("active", showLineOrder);
+      document.getElementById("orderLegend").classList.toggle("visible", showLineOrder);
+      drawSlicerPreview();
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImage = img;
+          updateSlicer();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function setRotation(deg) {
+      imgRotation = deg;
+      document.getElementById("imgRotLabel").textContent = deg + "°";
+      [0, 90, 180, 270].forEach(d => {
+        document.getElementById("rot" + d).classList.toggle("active", d === deg);
+      });
+      positionSegThumb("rotSegControl");
+      updateSlicer();
+    }
+
+    function setStyle(style) {
+      sliceStyle = style;
+      document.getElementById("styleLabel").textContent = STYLE_NAMES[style];
+      Object.keys(STYLE_NAMES).forEach(s => {
+        document.getElementById("style-" + s).classList.toggle("active", s === style);
+      });
+      positionSegThumb("styleSegControl");
+
+      if (style === "contour") {
+        document.getElementById("spacingTitle").textContent = "Detail / Smoothing";
+        document.getElementById("threshTitle").textContent = "Black & White Threshold";
+      } else {
+        document.getElementById("spacingTitle").textContent = "Line Spacing";
+        document.getElementById("threshTitle").textContent = "Contrast Threshold";
+      }
+      updateSlicer();
+    }
+
+    function pxToCm(px, py, W, H) {
+      const cx = Math.max(MIN_X, Math.min(MAX_X, Number((MIN_X + (px / W) * DRAW_W).toFixed(2))));
+      const cy = Math.max(MIN_Y, Math.min(MAX_Y, Number((MAX_Y - (py / H) * DRAW_H).toFixed(2))));
+      return [cx, cy];
+    }
+
+    function simplifyRDP(points, epsilon) {
+      if (points.length <= 2) return points;
+      let maxDist = 0, index = 0;
+      const [x1, y1] = points[0];
+      const [x2, y2] = points[points.length - 1];
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+
+      for (let i = 1; i < points.length - 1; i++) {
+        const [px, py] = points[i];
+        let dist;
+        if (lenSq === 0) {
+          dist = Math.hypot(px - x1, py - y1);
+        } else {
+          const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+          dist = Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+        }
+        if (dist > maxDist) { maxDist = dist; index = i; }
+      }
+
+      if (maxDist > epsilon) {
+        const left = simplifyRDP(points.slice(0, index + 1), epsilon);
+        const right = simplifyRDP(points.slice(index), epsilon);
+        return left.slice(0, -1).concat(right);
+      }
+      return [points[0], points[points.length - 1]];
+    }
+
+    // ==================== STYLE 1: 45° HATCHING ====================
+    function sliceDiag45(gray, W, H, PX_PER_MM, spacingMm, darkThresh) {
+      const paths = [];
+      const dkHalf = (spacingMm * PX_PER_MM * Math.SQRT2) / 2;
+      const shadowThresh = darkThresh * 0.52;
+      const minSegPx = 2;
+
+      let lineIdx = 0;
+      for (let k = 0; k < W + H; k += dkHalf) {
+        const thresh = (lineIdx % 2 === 0) ? darkThresh : shadowThresh;
+        const xStart = Math.max(0, Math.floor(k - (H - 1)));
+        const xEnd = Math.min(W - 1, Math.ceil(k));
+
+        const lineSegs = [];
+        let inSeg = false, sx1 = 0, sy1 = 0, sx2 = 0, sy2 = 0;
+
+        for (let px = xStart; px <= xEnd; px++) {
+          const py = Math.round(k - px);
+          if (py < 0 || py >= H) continue;
+          if (gray[py * W + px] < thresh) {
+            if (!inSeg) { inSeg = true; sx1 = px; sy1 = py; }
+            sx2 = px; sy2 = py;
+          } else if (inSeg) {
+            if (Math.hypot(sx2 - sx1, sy2 - sy1) >= minSegPx) lineSegs.push([[sx1, sy1], [sx2, sy2]]);
+            inSeg = false;
+          }
+        }
+        if (inSeg && Math.hypot(sx2 - sx1, sy2 - sy1) >= minSegPx) {
+          lineSegs.push([[sx1, sy1], [sx2, sy2]]);
+        }
+
+        if (lineIdx % 2 === 1) {
+          lineSegs.reverse();
+          for (const seg of lineSegs) seg.reverse();
+        }
+        for (const seg of lineSegs) paths.push(seg);
+        lineIdx++;
+      }
+      return paths;
+    }
+
+    // ==================== STYLE 2: CROSSHATCH H/V ====================
+    function sliceCrossHV(gray, W, H, PX_PER_MM, spacingMm, darkThresh) {
+      const paths = [];
+      const stepPx = spacingMm * PX_PER_MM;
+      const vertThresh = darkThresh * 0.62;
+      const minSegPx = 2;
+
+      let rowIdx = 0;
+      for (let py = 0; py < H; py += stepPx) {
+        const y = Math.round(py);
+        if (y >= H) break;
+        const rowSegs = [];
+        let inSeg = false, sx1 = 0, sx2 = 0;
+
+        for (let px = 0; px < W; px++) {
+          if (gray[y * W + px] < darkThresh) {
+            if (!inSeg) { inSeg = true; sx1 = px; }
+            sx2 = px;
+          } else if (inSeg) {
+            if (sx2 - sx1 >= minSegPx) rowSegs.push([[sx1, y], [sx2, y]]);
+            inSeg = false;
+          }
+        }
+        if (inSeg && sx2 - sx1 >= minSegPx) rowSegs.push([[sx1, y], [sx2, y]]);
+
+        if (rowIdx % 2 === 1) {
+          rowSegs.reverse();
+          for (const seg of rowSegs) seg.reverse();
+        }
+        for (const seg of rowSegs) paths.push(seg);
+        rowIdx++;
+      }
+
+      let colIdx = 0;
+      for (let px = 0; px < W; px += stepPx) {
+        const x = Math.round(px);
+        if (x >= W) break;
+        const colSegs = [];
+        let inSeg = false, sy1 = 0, sy2 = 0;
+
+        for (let py = 0; py < H; py++) {
+          if (gray[py * W + x] < vertThresh) {
+            if (!inSeg) { inSeg = true; sy1 = py; }
+            sy2 = py;
+          } else if (inSeg) {
+            if (sy2 - sy1 >= minSegPx) colSegs.push([[x, sy1], [x, sy2]]);
+            inSeg = false;
+          }
+        }
+        if (inSeg && sy2 - sy1 >= minSegPx) colSegs.push([[x, sy1], [x, sy2]]);
+
+        if (colIdx % 2 === 1) {
+          colSegs.reverse();
+          for (const seg of colSegs) seg.reverse();
+        }
+        for (const seg of colSegs) paths.push(seg);
+        colIdx++;
+      }
+
+      return paths;
+    }
+
+    // ==================== STYLE 3: CONCENTRIC RINGS ====================
+    function sliceCircular(gray, W, H, PX_PER_MM, spacingMm, darkThresh) {
+      const paths = [];
+      const cx = W / 2;
+      const cy = H / 2;
+      const maxR = Math.hypot(cx, cy);
+      const drHalf = (spacingMm * PX_PER_MM) / 2;
+      const shadowThresh = darkThresh * 0.52;
+      const arcStepPx = Math.max(2.2, spacingMm * PX_PER_MM * 0.65);
+
+      let ringIdx = 0;
+      for (let r = drHalf; r <= maxR; r += drHalf) {
+        const thresh = (ringIdx % 2 === 0) ? darkThresh : shadowThresh;
+        const steps = Math.max(12, Math.ceil((2 * Math.PI * r) / arcStepPx));
+        const dTheta = (2 * Math.PI) / steps;
+
+        const ringSegs = [];
+        let curArc = [];
+
+        for (let s = 0; s <= steps; s++) {
+          const theta = s * dTheta;
+          const px = cx + r * Math.cos(theta);
+          const py = cy + r * Math.sin(theta);
+          const ix = Math.round(px);
+          const iy = Math.round(py);
+
+          const inside = (ix >= 0 && ix < W && iy >= 0 && iy < H);
+          const isDark = inside && (gray[iy * W + ix] < thresh);
+
+          if (isDark) {
+            curArc.push([px, py]);
+          } else if (curArc.length >= 2) {
+            ringSegs.push(curArc);
+            curArc = [];
+          } else {
+            curArc = [];
+          }
+        }
+        if (curArc.length >= 2) ringSegs.push(curArc);
+
+        if (ringIdx % 2 === 1) {
+          ringSegs.reverse();
+          for (const arc of ringSegs) arc.reverse();
+        }
+        for (const arc of ringSegs) paths.push(arc);
+        ringIdx++;
+      }
+      return paths;
+    }
+
+    // ==================== STYLE 4: CENTERLINE CONTOURS ====================
+    function sliceContours(gray, W, H, PX_PER_MM, spacingMm, darkThresh) {
+      const bin = new Uint8Array(W * H);
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1; x < W - 1; x++) {
+          bin[y * W + x] = (gray[y * W + x] < darkThresh) ? 1 : 0;
+        }
+      }
+
+      const marker = new Uint8Array(W * H);
+      let changed = true;
+      let iter = 0;
+
+      while (changed && iter < 60) {
+        changed = false;
+        iter++;
+
+        for (let step = 0; step < 2; step++) {
+          marker.fill(0);
+          for (let y = 1; y < H - 1; y++) {
+            const row = y * W;
+            for (let x = 1; x < W - 1; x++) {
+              const idx = row + x;
+              if (bin[idx] === 0) continue;
+
+              const p2 = bin[idx - W];
+              const p3 = bin[idx - W + 1];
+              const p4 = bin[idx + 1];
+              const p5 = bin[idx + W + 1];
+              const p6 = bin[idx + W];
+              const p7 = bin[idx + W - 1];
+              const p8 = bin[idx - 1];
+              const p9 = bin[idx - W - 1];
+
+              const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
+              if (B < 2 || B > 6) continue;
+
+              const A =
+                ((p2 === 0 && p3 === 1) ? 1 : 0) +
+                ((p3 === 0 && p4 === 1) ? 1 : 0) +
+                ((p4 === 0 && p5 === 1) ? 1 : 0) +
+                ((p5 === 0 && p6 === 1) ? 1 : 0) +
+                ((p6 === 0 && p7 === 1) ? 1 : 0) +
+                ((p7 === 0 && p8 === 1) ? 1 : 0) +
+                ((p8 === 0 && p9 === 1) ? 1 : 0) +
+                ((p9 === 0 && p2 === 1) ? 1 : 0);
+
+              if (A !== 1) continue;
+
+              if (step === 0) {
+                if (p2 * p4 * p6 !== 0) continue;
+                if (p4 * p6 * p8 !== 0) continue;
+              } else {
+                if (p2 * p4 * p8 !== 0) continue;
+                if (p2 * p6 * p8 !== 0) continue;
+              }
+
+              marker[idx] = 1;
+              changed = true;
+            }
+          }
+
+          for (let i = 0; i < W * H; i++) {
+            if (marker[i]) bin[i] = 0;
+          }
+        }
+      }
+
+      const visited = new Uint8Array(W * H);
+      const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+
+      function countNeighbors(x, y) {
+        let c = 0;
+        for (const [dx, dy] of dirs) {
+          if (bin[(y + dy) * W + (x + dx)]) c++;
+        }
+        return c;
+      }
+
+      function traceFrom(sx, sy) {
+        const path = [[sx, sy]];
+        visited[sy * W + sx] = 1;
+        let cx = sx, cy = sy;
+
+        while (true) {
+          let found = false;
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx > 0 && nx < W - 1 && ny > 0 && ny < H - 1) {
+              const nIdx = ny * W + nx;
+              if (bin[nIdx] && !visited[nIdx]) {
+                visited[nIdx] = 1;
+                path.push([nx, ny]);
+                cx = nx; cy = ny;
+                found = true;
+                break;
+              }
+            }
+          }
+          if (!found) break;
+        }
+        return path;
+      }
+
+      const rawPaths = [];
+
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1; x < W - 1; x++) {
+          const idx = y * W + x;
+          if (bin[idx] && !visited[idx] && countNeighbors(x, y) === 1) {
+            const p = traceFrom(x, y);
+            if (p.length >= 3) rawPaths.push(p);
+          }
+        }
+      }
+
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1; x < W - 1; x++) {
+          const idx = y * W + x;
+          if (bin[idx] && !visited[idx]) {
+            const p = traceFrom(x, y);
+            if (p.length >= 3) {
+              if (Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) <= 2.5) {
+                p.push(p[0]);
+              }
+              rawPaths.push(p);
+            }
+          }
+        }
+      }
+
+      const rdpEpsPx = Math.max(0.5, (spacingMm * 0.28) * PX_PER_MM);
+      const cleanPaths = [];
+      for (const p of rawPaths) {
+        const simp = simplifyRDP(p, rdpEpsPx);
+        if (simp.length >= 2) cleanPaths.push(simp);
+      }
+
+      const ordered = [];
+      const used = new Uint8Array(cleanPaths.length);
+      let lastX = 0, lastY = H;
+      for (let k = 0; k < cleanPaths.length; k++) {
+        let bestIdx = -1, bestDist = Infinity, reverse = false;
+        for (let i = 0; i < cleanPaths.length; i++) {
+          if (used[i]) continue;
+          const p = cleanPaths[i];
+          const dStart = Math.hypot(p[0][0] - lastX, p[0][1] - lastY);
+          const dEnd = Math.hypot(p[p.length - 1][0] - lastX, p[p.length - 1][1] - lastY);
+          if (dStart < bestDist) { bestDist = dStart; bestIdx = i; reverse = false; }
+          if (dEnd < bestDist) { bestDist = dEnd; bestIdx = i; reverse = true; }
+        }
+        if (bestIdx === -1) break;
+        used[bestIdx] = 1;
+        const chosen = reverse ? cleanPaths[bestIdx].slice().reverse() : cleanPaths[bestIdx];
+        ordered.push(chosen);
+        lastX = chosen[chosen.length - 1][0];
+        lastY = chosen[chosen.length - 1][1];
+      }
+
+      return ordered;
+    }
+
+    // ==================== MAIN SLICER ====================
+    function updateSlicer() {
+      const scalePct = Number(document.getElementById("imgScale").value);
+      const spacingMm = Number(document.getElementById("lineSpacing").value);
+      const darkThresh = Number(document.getElementById("darkThresh").value);
+
+      document.getElementById("imgScaleLabel").textContent = scalePct + "%";
+      document.getElementById("spacingLabel").textContent = spacingMm.toFixed(1) + " mm";
+      document.getElementById("threshLabel").textContent = darkThresh;
+
+      if (!loadedImage) {
+        drawSlicerPreview();
+        return;
+      }
+
+      const PX_PER_MM = 2;
+      const W = DRAW_W * 10 * PX_PER_MM;
+      const H = DRAW_H * 10 * PX_PER_MM;
+
+      const off = document.createElement("canvas");
+      off.width = W;
+      off.height = H;
+      const octx = off.getContext("2d");
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, W, H);
+
+      const rotated = (imgRotation === 90 || imgRotation === 270);
+      const srcW = rotated ? loadedImage.height : loadedImage.width;
+      const srcH = rotated ? loadedImage.width : loadedImage.height;
+
+      const maxDrawW = W * (scalePct / 100);
+      const maxDrawH = H * (scalePct / 100);
+      const fitScale = Math.min(maxDrawW / srcW, maxDrawH / srcH);
+      const drawW = loadedImage.width * fitScale;
+      const drawH = loadedImage.height * fitScale;
+
+      octx.save();
+      octx.translate(W / 2, H / 2);
+      octx.rotate((imgRotation * Math.PI) / 180);
+      octx.drawImage(loadedImage, -drawW / 2, -drawH / 2, drawW, drawH);
+      octx.restore();
+
+      const imgData = octx.getImageData(0, 0, W, H).data;
+      const gray = new Float32Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        gray[i] = 0.299 * imgData[i * 4] + 0.587 * imgData[i * 4 + 1] + 0.114 * imgData[i * 4 + 2];
+      }
+
+      let pxPaths = [];
+      if (sliceStyle === "diag45") pxPaths = sliceDiag45(gray, W, H, PX_PER_MM, spacingMm, darkThresh);
+      else if (sliceStyle === "crosshv") pxPaths = sliceCrossHV(gray, W, H, PX_PER_MM, spacingMm, darkThresh);
+      else if (sliceStyle === "circular") pxPaths = sliceCircular(gray, W, H, PX_PER_MM, spacingMm, darkThresh);
+      else if (sliceStyle === "contour") pxPaths = sliceContours(gray, W, H, PX_PER_MM, spacingMm, darkThresh);
+
+      slicedPolylines = [];
+      slicedCommands = [];
+
+      for (const path of pxPaths) {
+        if (path.length < 2) continue;
+        const cmPath = path.map(([px, py]) => pxToCm(px, py, W, H));
+        slicedPolylines.push(cmPath);
+
+        slicedCommands.push("S70");
+        slicedCommands.push(`GOTO:${cmPath[0][0]},${cmPath[0][1]}`);
+        slicedCommands.push("S20");
+        for (let i = 1; i < cmPath.length; i++) {
+          slicedCommands.push(`GOTO:${cmPath[i][0]},${cmPath[i][1]}`);
+        }
+      }
+
+      // End of plot: pen up -> return to (1,1) -> 2x Auto Home
+      if (slicedCommands.length > 0) {
+        slicedCommands.push("S70");
+        slicedCommands.push("GOTO:1,1");
+        slicedCommands.push("HOME");
+        slicedCommands.push("HOME");
+      }
+
+      // Estimate plot duration (in seconds)
+      let estSec = 20;
+      let curX = MIN_X, curY = MIN_Y;
+      const SPEED_CM_S = 5000 / 800;
+
+      for (const path of slicedPolylines) {
+        estSec += 0.15;
+        estSec += Math.hypot(path[0][0] - curX, path[0][1] - curY) / SPEED_CM_S + 0.12;
+        curX = path[0][0]; curY = path[0][1];
+
+        estSec += 0.15;
+        for (let i = 1; i < path.length; i++) {
+          estSec += Math.hypot(path[i][0] - curX, path[i][1] - curY) / SPEED_CM_S + 0.12;
+          curX = path[i][0]; curY = path[i][1];
+        }
+      }
+
+      if (slicedPolylines.length > 0) {
+        estSec += 0.15;
+        estSec += Math.hypot(MIN_X - curX, MIN_Y - curY) / SPEED_CM_S + 0.12;
+        estSec += 20;
+      }
+
+      const mins = Math.floor(estSec / 60);
+      const secs = Math.round(estSec % 60);
+      const timeStr = mins > 0 ? `~${mins}m ${secs}s` : `~${secs}s`;
+
+      const totalCmds = slicedCommands.length + 2;
+      const estKB = ((totalCmds * 6) / 1024).toFixed(1);
+      document.getElementById("sliceStats").textContent = `${slicedPolylines.length} lines · ${totalCmds} cmds · ${timeStr}`;
+
+      const ramEl = document.getElementById("ramStatus");
+      ramEl.textContent = `${estKB} KB`;
+      ramEl.className = totalCmds <= 2800 ? "ram-ok" : (totalCmds <= MAX_ESP32_CMDS ? "ram-warn" : "ram-high");
+
+      document.getElementById("queueSliceBtn").disabled = (slicedCommands.length === 0 || totalCmds > MAX_ESP32_CMDS);
+      drawSlicerPreview();
+    }
+
+    function drawSlicerPreview() {
+      const canvas = document.getElementById("slicerCanvas");
+      const ctx = canvas.getContext("2d");
+      const scale = canvas.width / FIELD_W;
+      const toPxX = x => x * scale;
+      const toPxY = y => canvas.height - (y * scale);
+
+      ctx.fillStyle = "#0e0f11";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#1b1d21";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= FIELD_W; x++) {
+        ctx.beginPath(); ctx.moveTo(toPxX(x), 0); ctx.lineTo(toPxX(x), canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= FIELD_H; y++) {
+        ctx.beginPath(); ctx.moveTo(0, toPxY(y)); ctx.lineTo(canvas.width, toPxY(y)); ctx.stroke();
+      }
+
+      // Paper sheet (strict white + crisp border)
+      ctx.fillStyle = "#f2f4f7";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(toPxX(MIN_X), toPxY(MAX_Y), DRAW_W * scale, DRAW_H * scale);
+      ctx.strokeRect(toPxX(MIN_X), toPxY(MAX_Y), DRAW_W * scale, DRAW_H * scale);
+
+      if (slicedPolylines.length === 0) return;
+
+      ctx.lineWidth = 1.25;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (showLineOrder) {
+        const total = slicedPolylines.length;
+        for (let idx = 0; idx < total; idx++) {
+          const path = slicedPolylines[idx];
+          const t = total > 1 ? idx / (total - 1) : 0;
+          const r = Math.round(225 * (1 - t) + 30 * t);
+          const g = Math.round(35 * (1 - t) + 95 * t);
+          const b = Math.round(35 * (1 - t) + 245 * t);
+
+          ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+          ctx.beginPath();
+          ctx.moveTo(toPxX(path[0][0]), toPxY(path[0][1]));
+          for (let i = 1; i < path.length; i++) {
+            ctx.lineTo(toPxX(path[i][0]), toPxY(path[i][1]));
+          }
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = "#0e0f11";
+        ctx.beginPath();
+        for (const path of slicedPolylines) {
+          ctx.moveTo(toPxX(path[0][0]), toPxY(path[0][1]));
+          for (let i = 1; i < path.length; i++) {
+            ctx.lineTo(toPxX(path[i][0]), toPxY(path[i][1]));
+          }
+        }
+        ctx.stroke();
+      }
+    }
+
+    function addSliceToQueue() {
+      if (isUploading) return;
+      if (slicedCommands.length === 0) return;
+
+      if (scriptQueue.length + slicedCommands.length + 2 > MAX_ESP32_CMDS) {
+        showWarn(`Too many commands (max ${MAX_ESP32_CMDS}).`);
+        return;
+      }
+
+      addCmd("HOME");
+      addCmd("HOME");
+
+      for (const cmd of slicedCommands) {
+        const next = computeNextPos(planPos, cmd);
+        if (next.valid) {
+          planPos = { x: next.x, y: next.y, homed: next.homed };
+          scriptQueue.push(cmd);
+        }
+      }
+      updateScriptUI();
+    }
+
+    // ==================== MANUAL CONTROL & MINIMAP ====================
+    function showWarn(msg) {
+      document.getElementById("warnText").textContent = msg;
+      if (msg) setTimeout(() => {
+        if (document.getElementById("warnText").textContent === msg) {
+          document.getElementById("warnText").textContent = "";
+        }
+      }, 3000);
+    }
+
+    function computeNextPos(pos, cmd) {
+      if (cmd === "HOME") return { x: 1, y: 1, homed: true, valid: true };
+      if (cmd === "S20" || cmd === "S70") {
+        return { ...pos, valid: true };
+      }
+
+      if (!pos.homed) {
+        return { ...pos, valid: false, reason: "Add 'Auto Home' first." };
+      }
+
+      let nx = pos.x, ny = pos.y;
+      if (cmd === "UP") ny += 1;
+      else if (cmd === "DOWN") ny -= 1;
+      else if (cmd === "RIGHT") nx += 1;
+      else if (cmd === "LEFT") nx -= 1;
+      else if (cmd.startsWith("GOTO:")) {
+        const [tx, ty] = cmd.substring(5).split(",").map(Number);
+        nx = tx; ny = ty;
+      }
+
+      if (nx < MIN_X || nx > MAX_X || ny < MIN_Y || ny > MAX_Y) {
+        return { ...pos, valid: false, reason: `Out of bounds: (${nx}, ${ny})` };
+      }
+
+      return { x: nx, y: ny, homed: true, valid: true };
+    }
+
+    function drawMinimap() {
+      const canvas = document.getElementById("minimap");
+      const ctx = canvas.getContext("2d");
+      const scale = canvas.width / FIELD_W;
+
+      const toPxX = x => x * scale;
+      const toPxY = y => canvas.height - (y * scale);
+
+      ctx.fillStyle = "#0e0f11";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#1b1d21";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= FIELD_W; x++) {
+        ctx.beginPath(); ctx.moveTo(toPxX(x), 0); ctx.lineTo(toPxX(x), canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= FIELD_H; y++) {
+        ctx.beginPath(); ctx.moveTo(0, toPxY(y)); ctx.lineTo(canvas.width, toPxY(y)); ctx.stroke();
+      }
+
+      // Draw area (strict monochrome)
+      ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+      ctx.strokeStyle = "#e5e8ec";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(toPxX(MIN_X), toPxY(MAX_Y), DRAW_W * scale, DRAW_H * scale);
+      ctx.strokeRect(toPxX(MIN_X), toPxY(MAX_Y), DRAW_W * scale, DRAW_H * scale);
+
+      const corners = [[1, 1], [1, 18], [11, 18], [11, 1]];
+      ctx.fillStyle = "#9aa0aa";
+      for (const [cx, cy] of corners) {
+        ctx.beginPath();
+        ctx.arc(toPxX(cx), toPxY(cy), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Planned path (light gray dashed)
+      if (scriptQueue.length > 0) {
+        let sim = { ...execPos };
+        ctx.strokeStyle = "#9aa0aa";
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(toPxX(sim.x), toPxY(sim.y));
+        for (const cmd of scriptQueue) {
+          const next = computeNextPos(sim, cmd);
+          if (next.valid) {
+            sim = next;
+            ctx.lineTo(toPxX(sim.x), toPxY(sim.y));
+          }
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = "#d0d4dc";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(toPxX(planPos.x), toPxY(planPos.y), 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Current position (pure white)
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(toPxX(execPos.x), toPxY(execPos.y), 4.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      const statusLabel = execPos.homed ? `(${execPos.x}, ${execPos.y}) cm` : "(0, 0) cm — Not homed";
+      const planLabel = scriptQueue.length > 0 ? ` → (${planPos.x}, ${planPos.y})` : "";
+      document.getElementById("coordsText").innerHTML = `Position: <strong>${statusLabel}${planLabel}</strong>`;
+    }
+
+    function updateScriptUI() {
+      const preview = document.getElementById("scriptPreview");
+      const sendBtn = document.getElementById("sendBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      document.getElementById("queueCountMeta").textContent = `${scriptQueue.length} / ${MAX_ESP32_CMDS}`;
+
+      if (scriptQueue.length === 0) {
+        preview.textContent = "No commands in queue.";
+        preview.classList.remove("has-items");
+      } else if (scriptQueue.length > 35) {
+        preview.textContent = scriptQueue.slice(0, 24).join(" → ") + ` ... (+${scriptQueue.length - 24})`;
+        preview.classList.add("has-items");
+      } else {
+        preview.textContent = scriptQueue.join(" → ");
+        preview.classList.add("has-items");
+      }
+
+      const isConnected = bleDevice && bleDevice.gatt.connected;
+      sendBtn.disabled = isUploading || !(isConnected && scriptQueue.length > 0);
+      clearBtn.disabled = isUploading;
+      drawMinimap();
+    }
+
+    function addCmd(cmd) {
+      if (isUploading) return;
+      if (scriptQueue.length >= MAX_ESP32_CMDS) {
+        showWarn(`Queue full (max ${MAX_ESP32_CMDS}).`);
+        return;
+      }
+      const next = computeNextPos(planPos, cmd);
+      if (!next.valid) {
+        showWarn(next.reason);
+        return;
+      }
+      showWarn("");
+      planPos = { x: next.x, y: next.y, homed: next.homed };
+      scriptQueue.push(cmd);
+      updateScriptUI();
+    }
+
+    function clearScript() {
+      if (isUploading) return;
+      scriptQueue = [];
+      planPos = { ...execPos };
+      showWarn("");
+      hideUploadProgress(0);
+      updateScriptUI();
+    }
+
+    // ==================== BLE COMMUNICATION ====================
+    async function toggleConnection() {
+      if (bleDevice && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+        return;
+      }
+
+      try {
+        document.getElementById("statusText").textContent = "Scanning...";
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }]
+        });
+
+        bleDevice.addEventListener("gattserverdisconnected", onDisconnected);
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        cmdChar = await service.getCharacteristic(CMD_CHAR_UUID);
+        const sensorChar = await service.getCharacteristic(SENSOR_CHAR_UUID);
+
+        await sensorChar.startNotifications();
+        sensorChar.addEventListener("characteristicvaluechanged", (event) => {
+          const text = decoder.decode(event.target.value);
+          if (text.startsWith("ERROR:")) {
+            const errMsg = text.substring(6).trim();
+            showPlotterError(errMsg);
+            return;
+          }
+          const [val1, val2] = text.split(",");
+          document.getElementById("hall1").textContent = val1 ?? "--";
+          document.getElementById("hall2").textContent = val2 ?? "--";
+          document.getElementById("hall1Tile").classList.toggle("triggered", val1 === "1");
+          document.getElementById("hall2Tile").classList.toggle("triggered", val2 === "1");
+        });
+
+        document.getElementById("statusText").textContent = bleDevice.name || "Connected";
+        document.getElementById("connDot").classList.add("online");
+        const connectBtn = document.getElementById("connectBtn");
+        connectBtn.textContent = "Disconnect";
+        connectBtn.classList.add("connected");
+        setSystemMessage("Connected to " + (bleDevice.name || "ESP32") + ".");
+        updateScriptUI();
+      } catch (err) {
+        document.getElementById("statusText").textContent = "Disconnected";
+        setSystemMessage("Connection error: " + err.message);
+      }
+    }
+
+    function onDisconnected() {
+      document.getElementById("statusText").textContent = "Disconnected";
+      document.getElementById("connDot").classList.remove("online");
+      const connectBtn = document.getElementById("connectBtn");
+      connectBtn.textContent = "Connect BLE";
+      connectBtn.classList.remove("connected");
+
+      document.getElementById("hall1").textContent = "--";
+      document.getElementById("hall2").textContent = "--";
+      document.getElementById("hall1Tile").classList.remove("triggered");
+      document.getElementById("hall2Tile").classList.remove("triggered");
+      setSystemMessage("BLE disconnected.");
+      updateScriptUI();
+    }
+
+    async function sendScript() {
+      if (!cmdChar || scriptQueue.length === 0 || isUploading) return;
+
+      hidePlotterError();
+      isUploading = true;
+      updateScriptUI();
+
+      const total = scriptQueue.length;
+      let sent = 0;
+      let lastUiUpdate = 0;
+
+      setUploadProgress(0, total, "Clearing ESP32 buffer...", "active");
+      setSystemMessage(`Uploading script (0/${total})...`);
+
+      try {
+        await cmdChar.writeValue(encoder.encode("CLEAR"));
+        setUploadProgress(0, total, "Uploading to ESP32...", "active");
+
+        for (let i = 0; i < total; i++) {
+          await cmdChar.writeValue(encoder.encode("ADD:" + scriptQueue[i]));
+          sent = i + 1;
+
+          const now = performance.now();
+          if (now - lastUiUpdate >= 35 || sent === total) {
+            lastUiUpdate = now;
+            setUploadProgress(sent, total, "Uploading to ESP32...", "active");
+            setSystemMessage(`Uploading script (${sent}/${total})...`);
+          }
+        }
+
+        setUploadProgress(total, total, "Starting execution...", "active");
+        await cmdChar.writeValue(encoder.encode("RUN"));
+
+        execPos = { ...planPos };
+        scriptQueue = [];
+        setUploadProgress(total, total, "Upload complete", "done");
+        setSystemMessage("Script sent. ESP32 executing.");
+        hideUploadProgress(1800);
+      } catch (err) {
+        setUploadProgress(sent, total, "Upload failed", "error");
+        setSystemMessage("Send error: " + err.message);
+        hideUploadProgress(3000);
+      } finally {
+        isUploading = false;
+        updateScriptUI();
+      }
+    }
+
+    // Initialize UI & segmented thumbs
+    updateSlicer();
+    updateScriptUI();
+    requestAnimationFrame(updateAllSegThumbs);
+  </script>
+</body>
+
+</html>
